@@ -67,6 +67,9 @@ If you mock final classes (e.g., `BulkheadRejectedException`), add:
 </dependency>
 ```
 
+> This POC targets async-bulkhead v0.3.x semantics.
+> Ergonomic and observability improvements introduced in v0.4.0 are intentionally not reflected yet.
+
 ## License
 
 Licensed under the Apache License, Version 2.0.  
