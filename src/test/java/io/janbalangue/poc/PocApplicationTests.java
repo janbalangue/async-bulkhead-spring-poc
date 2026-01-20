@@ -1,10 +1,10 @@
-package io.janbalangue.asyncbulkheadspringpoc;
+package io.janbalangue.poc;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class AsyncBulkheadSpringPocApplicationTests {
+class PocApplicationTests {
 
     @Test
     void contextLoads() {

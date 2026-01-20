@@ -1,10 +1,148 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.thymeleaf.org ">
 <head>
-  <meta charset="UTF-8">
-  <title>$Title$</title>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta http-equiv="refresh" content="1">
+    <title>async-bulkhead v0.3.1 POC</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+            margin: 24px;
+        }
+
+        .row {
+            display: flex;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+
+        .card {
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            padding: 16px;
+            min-width: 320px;
+        }
+
+        code {
+            background: #f6f6f6;
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        td, th {
+            border-bottom: 1px solid #eee;
+            padding: 8px;
+            text-align: left;
+        }
+
+        .muted {
+            color: #666;
+        }
+
+        .btn {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .btn:hover {
+            background: #f8f8f8;
+        }
+
+        input {
+            padding: 8px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            width: 90px;
+        }
+    </style>
 </head>
 <body>
-$END$
+<h1>async-bulkhead v0.3.1 + Spring Boot (VT) POC</h1>
+<p class="muted">
+    Admission is fail-fast (no queue). In-flight = admitted until terminal. Cancellation is terminal for accounting, not
+    a stop signal.
+</p>
+
+<div class="row">
+    <div class="card">
+        <h2>Bulkhead snapshot</h2>
+        <p><b>limit</b>: <code th:text="${limit}"></code></p>
+        <p><b>available</b>: <code th:text="${available}"></code></p>
+        <p><b>inFlight</b>: <code th:text="${inFlight}"></code></p>
+        <p class="muted">Snapshots are advisory and can change immediately under concurrency.</p>
+    </div>
+
+    <div class="card">
+        <h2>Listener counters</h2>
+        <table>
+            <tr>
+                <th>onAdmitted</th>
+                <td><code th:text="${admitted}"></code></td>
+            </tr>
+            <tr>
+                <th>onRejected</th>
+                <td><code th:text="${rejected}"></code></td>
+            </tr>
+            <tr>
+                <th>released SUCCESS</th>
+                <td><code th:text="${releasedSuccess}"></code></td>
+            </tr>
+            <tr>
+                <th>released FAILURE</th>
+                <td><code th:text="${releasedFailure}"></code></td>
+            </tr>
+            <tr>
+                <th>released CANCELLED</th>
+                <td><code th:text="${releasedCancelled}"></code></td>
+            </tr>
+            <tr>
+                <th>downstream started</th>
+                <td><code th:text="${downstreamStarted}"></code></td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Generate load</h2>
+        <form method="post" action="/ui/submit">
+            <label>Submit N:</label>
+            <input name="n" value="25"/>
+            <button class="btn" type="submit">Fire</button>
+        </form>
+        <p class="muted">If saturated, rejections should increase while downstreamStarted does not for rejected
+            submissions.</p>
+        <p><a href="/">Refresh</a></p>
+    </div>
+</div>
+
+<div class="card" style="margin-top: 24px;">
+    <h2>In-flight operations (demo registry)</h2>
+    <p class="muted">Cancel shows CANCELLED terminal events; underlying work may still run.</p>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Action</th>
+        </tr>
+        <tr th:each="entry : ${inflightMap}">
+            <td><code th:text="${entry.key}"></code></td>
+            <td>
+                <form th:action="@{'/ui/cancel/' + ${entry.key}}" method="post" style="margin: 0;">
+                    <button class="btn" type="submit">Cancel</button>
+                </form>
+            </td>
+        </tr>
+    </table>
+</div>
+
 </body>
 </html>

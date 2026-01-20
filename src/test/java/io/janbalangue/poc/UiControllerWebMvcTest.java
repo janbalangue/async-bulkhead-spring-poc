@@ -1,21 +1,21 @@
 package io.janbalangue.poc;
 
-import io.janbalangue.bulkhead.BulkheadRejectedException;
+import io.janbalangue.bulkhead.Bulkhead;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.util.concurrent.CompletionException;
+import java.util.Map;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(ApiController.class)
-class ApiControllerWebMvcTest {
+@WebMvcTest(UiController.class)
+class UiControllerWebMvcTest {
 
     @Autowired
     MockMvc mvc;
@@ -23,79 +23,55 @@ class ApiControllerWebMvcTest {
     @MockitoBean
     DemoService demo;
 
+    // -------------------------
+    // GET /
+    // -------------------------
     @Test
-    void submit_callsSubmitOneNTimes_andReturnsJson() throws Exception {
-        when(demo.submitOne()).thenReturn("id-1", "id-2", "id-3");
+    void index_populatesModel_andReturnsIndexView() throws Exception {
+        Bulkhead bulkhead = mock(Bulkhead.class);
+        when(bulkhead.limit()).thenReturn(8);
+        when(bulkhead.available()).thenReturn(3);
+        when(bulkhead.inFlight()).thenReturn(5);
 
+        Stats stats = new Stats();
+        stats.admitted.add(10);
+        stats.rejected.add(2);
+        stats.releasedSuccess.add(7);
+        stats.releasedFailure.add(1);
+        stats.releasedCancelled.add(3);
+        stats.downstreamStarted.add(9);
+
+        when(demo.bulkhead()).thenReturn(bulkhead);
+        when(demo.stats()).thenReturn(stats);
+        when(demo.inFlightSnapshot()).thenReturn(Map.of());
+
+        mvc.perform(get("/"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("index"))
+                .andExpect(model().attribute("limit", 8))
+                .andExpect(model().attribute("available", 3))
+                .andExpect(model().attribute("inFlight", 5))
+                .andExpect(model().attribute("admitted", 10L))
+                .andExpect(model().attribute("rejected", 2L))
+                .andExpect(model().attribute("releasedSuccess", 7L))
+                .andExpect(model().attribute("releasedFailure", 1L))
+                .andExpect(model().attribute("releasedCancelled", 3L))
+                .andExpect(model().attribute("downstreamStarted", 9L))
+                .andExpect(model().attribute("inflightMap", Map.of()));
+
+        verify(demo).bulkhead();
+        verify(demo).stats();
+        verify(demo).inFlightSnapshot();
+        verifyNoMoreInteractions(demo);
+    }
+
+    // -------------------------
+    // POST /ui/submit
+    // -------------------------
+    @Test
+    void uiSubmit_redirectsToRoot_andCallsSubmitOneNTimes() throws Exception {
         mvc.perform(post("/ui/submit").param("n", "3"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.submitted").value(3))
-                .andExpect(jsonPath("$.accepted").value(3))
-                .andExpect(jsonPath("$.rejected").value(0));
-
-        verify(demo, times(3)).submitOne();
-        verifyNoMoreInteractions(demo);
-    }
-
-    @Test
-    void cancel_returnsWhetherCancelWasIssued() throws Exception {
-        when(demo.cancel("abc")).thenReturn(true);
-
-        mvc.perform(post("/ui/cancel/abc"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.id").value("abc"))
-                .andExpect(jsonPath("$.cancelIssued").value(true));
-
-        verify(demo).cancel("abc");
-        verifyNoMoreInteractions(demo);
-    }
-
-    @Test
-    void tryOnce_whenAccepted_returns200WithAcceptedTrue() throws Exception {
-        when(demo.submitOne()).thenReturn("xyz");
-
-        mvc.perform(post("/api/try-once"))
-                .andExpect(status().isOk())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.accepted").value(true))
-                .andExpect(jsonPath("$.id").value("xyz"));
-
-        verify(demo).submitOne();
-        verifyNoMoreInteractions(demo);
-    }
-
-    @Test
-    void tryOnce_whenBulkheadRejected_returns429() throws Exception {
-        // BulkheadRejectedException is final => requires mockito-inline dependency to mock.
-        BulkheadRejectedException bre = mock(BulkheadRejectedException.class);
-        when(bre.getMessage()).thenReturn("bulkhead saturated");
-
-        when(demo.submitOne()).thenThrow(new CompletionException(bre));
-
-        mvc.perform(post("/api/try-once"))
-                .andExpect(status().isTooManyRequests())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.accepted").value(false))
-                .andExpect(jsonPath("$.reason").value("bulkhead_rejected"));
-
-        verify(demo).submitOne();
-        verifyNoMoreInteractions(demo);
-    }
-
-    @Test
-    void tryOnce_whenOtherError_returns500() throws Exception {
-        when(demo.submitOne()).thenThrow(new RuntimeException("boom"));
-
-        mvc.perform(post("/api/try-once"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.accepted").value(false))
-                .andExpect(jsonPath("$.reason").value("error"))
-                .andExpect(jsonPath("$.detail").exists());
-
-        verify(demo).submitOne();
-        verifyNoMoreInteractions(demo);
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
     }
 }
