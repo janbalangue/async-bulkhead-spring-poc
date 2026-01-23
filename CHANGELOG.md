@@ -7,6 +7,21 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ---
 
+## [0.1.1] – 2026-01-23
+
+### Changed
+
+* Updated async-bulkhead dependency to 0.1.1 in pom.xml.
+
+### Notes
+
+* No functional changes to the proof-of-concept behavior.
+* Bulkhead semantics remain fail-fast with no queueing.
+* Admission, rejection, and terminal outcome accounting (SUCCESS, FAILURE, CANCELLED) are unchanged.
+* Existing tests pass without modification.
+
+---
+
 ## [0.1.0] - 2026-01-19
 
 ### Added
